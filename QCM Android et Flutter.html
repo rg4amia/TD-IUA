@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>QCM Android et Flutter</title>
-<meta name="claude:search" content="Un QCM interactif de 100 questions sur la programmation mobile Android avec Flutter : écosystème Android, langage Dart, widgets et Material 3, navigation, gestion d'état, réseau et persistance, intégration Android, tests et publication sur Google Play. On choisit les cours, le nombre de questions et le mode entraînement ou examen, puis on obtient un bilan par cours. La progression s'affiche comme une ligne de métro. Quiz, questionnaire à choix multiples, révision d'examen.">
+<meta name="claude:search" content="Un QCM interactif de 100 questions sur la programmation mobile Android avec Flutter : écosystème Android, langage Dart, widgets et Material 3, navigation, gestion d'état, réseau et persistance, intégration Android, tests et publication sur Google Play. Chaque étudiant s'identifie (nom, filière, groupe), passe l'évaluation en mode examen en une seule tentative et obtient sa note et un bilan par cours. La progression s'affiche comme une ligne de métro. Quiz, questionnaire à choix multiples, révision d'examen.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -35,7 +35,7 @@ header p{margin:8px 0 0;color:var(--mute)}
 .score b{font-size:28px;color:var(--ink)}
 </style>
 <header>
-  <div><h1>QCM Android et Flutter</h1><p>Programmation mobile Android avec Flutter · Licence 3 · 100 questions sur les cours magistraux 1 à 5.</p></div>
+  <div><h1>QCM Android et Flutter</h1><p>Programmation mobile Android avec Flutter · Licence 3 · Évaluation : 100 questions sur les cours magistraux 1 à 5 · une seule tentative.</p></div>
   <div class="score" id="liveScore" hidden><b id="scoreNum">0</b> / <span id="scoreTot">0</span> <span id="scoreLbl">bonnes réponses</span></div>
 </header>
 
@@ -70,21 +70,32 @@ header p{margin:8px 0 0;color:var(--mute)}
 .btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--rule)}
 .btn:disabled{opacity:.4;cursor:not-allowed}
 .hint{color:var(--mute);font-size:14px}
+.idf{display:grid;gap:16px}
+.idf label{display:grid;gap:6px;font-weight:600}
+.idf input:not([type=checkbox]){font:inherit;min-height:48px;padding:0 14px;border-radius:12px;border:2px solid var(--rule);background:var(--bg);color:var(--ink)}
+.idf input:focus-visible{outline:3px solid #0a5cff;outline-offset:1px}
+.idf .chk{display:flex;gap:10px;align-items:flex-start;font-weight:400}
+.idf .chk input{width:20px;height:20px;margin-top:3px;flex:none}
+.rules{margin:4px 0;padding-left:20px;color:var(--mute)}
+.who{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0 0 22px;padding:16px 18px;border-radius:14px;background:var(--bg)}
+.who dt{color:var(--mute)}.who dd{margin:0;font-weight:800}
+@media print{.metro,.go,header .score{display:none!important}.panel{background:none}}
 </style>
 <section class="panel" id="setup">
-  <p class="label">Cours à réviser</p>
-  <div class="lines" id="lines"></div>
-  <p class="label">Nombre de questions</p>
-  <div class="seg-ctl" id="count">
-    <button data-n="20" aria-pressed="true">20</button><button data-n="50" aria-pressed="false">50</button><button data-n="0" aria-pressed="false">Toutes</button>
-  </div>
-  <p class="label">Mode</p>
-  <div class="seg-ctl" id="mode">
-    <button data-m="train" aria-pressed="true">Entraînement</button><button data-m="exam" aria-pressed="false">Examen</button>
-  </div>
-  <p class="hint" id="modeHint" style="margin:-14px 0 22px"></p>
-  <div class="go"><button class="btn" id="start">Commencer le QCM</button><span class="hint" id="avail"></span></div>
-  <p class="hint" id="best" style="margin:18px 0 0"></p>
+  <p class="label">Identification de l'étudiant</p>
+  <form id="idForm" class="idf" autocomplete="on">
+    <label>Nom et prénoms<input id="fNom" name="nom" required maxlength="80" autocomplete="name" placeholder="Ex. KOUASSI Aya Marie"></label>
+    <label>Filière<input id="fFil" name="filiere" required maxlength="60" placeholder="Ex. Génie logiciel"></label>
+    <label>Groupe<input id="fGrp" name="groupe" required maxlength="30" placeholder="Ex. G1"></label>
+    <ul class="rules">
+      <li><b>100 questions</b> sur les CM 1 à 5, mode examen : aucune correction pendant l'épreuve.</li>
+      <li><b>Une seule tentative</b> : une fois commencé, le QCM ne peut pas être recommencé sur cet appareil.</li>
+      <li>Si la page se ferme, vous reprenez là où vous en étiez.</li>
+      <li>À la fin, faites une capture d'écran (ou imprimez) votre résultat et remettez-la à l'enseignant.</li>
+    </ul>
+    <label class="chk"><input type="checkbox" id="fOk" required> J'ai lu les consignes et je certifie être la personne identifiée ci-dessus.</label>
+    <div class="go"><button class="btn" id="start" type="submit">Commencer l'évaluation</button><span class="hint" id="avail"></span></div>
+  </form>
 </section>
 
 <style>
@@ -116,7 +127,7 @@ header p{margin:8px 0 0;color:var(--mute)}
     <div class="opts" id="opts"></div>
     <div id="exp"></div>
   </div>
-  <div class="nav"><button class="btn ghost" id="quit">Arrêter</button><span class="hint">Touches 1–4 pour répondre, Entrée pour continuer</span><button class="btn" id="next" disabled>Question suivante</button></div>
+  <div class="nav"><button class="btn ghost" id="quit">Terminer l'épreuve</button><span class="hint">Touches 1–4 pour répondre, Entrée pour continuer</span><button class="btn" id="next" disabled>Question suivante</button></div>
 </section>
 
 <style>
@@ -138,12 +149,13 @@ header p{margin:8px 0 0;color:var(--mute)}
 </style>
 <section id="result" hidden>
   <div class="panel">
+    <dl class="who" id="rWho"></dl>
     <div class="big" id="rScore"></div>
     <p class="verdict" id="rVerdict"></p>
     <p class="label">Résultat par cours</p>
     <div class="bars" id="rBars"></div>
     <div id="rReview"></div>
-    <div class="go"><button class="btn" id="retryErr">Refaire mes erreurs</button><button class="btn ghost" id="again">Nouveau QCM</button></div>
+    <div class="go"><button class="btn" id="print">Imprimer / enregistrer en PDF</button></div>
   </div>
 </section>
 
@@ -266,50 +278,39 @@ const fmt=s=>esc(s).replace(/`([^`]+)`/g,"<code>$1</code>");
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
-let on=new Set(store.get("qcm-cm-android-cours",Object.keys(T)));
-let count=store.get("qcm-cm-android-count",20);
-let mode=store.get("qcm-cm-android-mode","train");
-let fini=false;
-let run=[],idx=0,answers=[];
+const KEY="qcm-android-flutter-eval-v1",MAX=100;
+let st=store.get(KEY,null); // {who,run,answers,idx,debut,fin}
+let fini=false,run=[],idx=0,answers=[];
+const save=()=>{st.run=run;st.answers=answers;st.idx=idx;store.set(KEY,st)};
+const quand=t=>new Date(t).toLocaleString("fr-FR",{dateStyle:"long",timeStyle:"short"});
+const code=str=>{let h=2166136261;for(const c of str){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return (h>>>0).toString(36).toUpperCase().padStart(7,"0").slice(-7)};
 
-function drawSetup(){
-  $("lines").innerHTML=Object.entries(T).map(([k,t])=>{
-    const n=Q.filter(q=>q[0]===k).length;
-    return `<button class="line" data-k="${k}" style="--c:${t.c}" aria-pressed="${on.has(k)}"><span class="dot">${k.toUpperCase()}</span><span>${t.n}<small>${t.d} · ${n} questions</small></span></button>`}).join("");
-  document.querySelectorAll("#count button").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.n===count));
-  document.querySelectorAll("#mode button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===mode));
-  $("modeHint").textContent=mode==="exam"?"Examen : aucune correction pendant l'épreuve ; le score et les corrections s'affichent à la fin.":"Entraînement : la bonne réponse et son explication s'affichent après chaque question.";
-  const pool=Q.filter(q=>on.has(q[0])).length;
-  const n=count&&count<pool?count:pool;
-  $("avail").textContent=pool?`${n} question${n>1?"s":""} sur ${pool} disponibles`:"Choisissez au moins une ligne";
-  $("start").disabled=!pool;
-  const best=store.get("qcm-cm-android-best",null);
-  $("best").textContent=best?`Meilleur score : ${best.s} / ${best.t} (${Math.round(100*best.s/best.t)} %)`:"";
-  $("metro").innerHTML="";
-}
-$("lines").addEventListener("click",e=>{const b=e.target.closest(".line");if(!b)return;const k=b.dataset.k;on.has(k)?on.delete(k):on.add(k);store.set("qcm-cm-android-cours",[...on]);drawSetup()});
-$("count").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;count=+b.dataset.n;store.set("qcm-cm-android-count",count);drawSetup()});
-$("mode").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;mode=b.dataset.m;store.set("qcm-cm-android-mode",mode);drawSetup()});
-
-function start(list){
-  run=list.map(i=>({i,order:shuffle([0,1,2,3])}));idx=0;answers=[];fini=false;
-  $("scoreLbl").textContent=mode==="exam"?"répondues":"bonnes réponses";
-  $("setup").hidden=true;$("result").hidden=true;$("quiz").hidden=false;$("liveScore").hidden=false;
-  $("scoreTot").textContent=run.length;$("scoreNum").textContent=0;
-  drawQ();
-}
-$("start").addEventListener("click",()=>{
-  const ids=Q.map((q,i)=>i).filter(i=>on.has(Q[i][0]));
-  let pick=shuffle(ids);if(count&&count<pick.length)pick=pick.slice(0,count);
+$("avail").textContent=`${Math.min(MAX,Q.length)} questions · mode examen`;
+$("idForm").addEventListener("submit",e=>{
+  e.preventDefault();
+  if(store.get(KEY,null))return location.reload();
+  const clean=v=>v.trim().replace(/\s+/g," ");
+  const who={nom:clean($("fNom").value),fil:clean($("fFil").value),grp:clean($("fGrp").value)};
+  if(!who.nom||!who.fil||!who.grp)return;
+  if(!confirm(`Confirmer le début de l'évaluation ?\n\n${who.nom}\n${who.fil} · ${who.grp}\n\nUne seule tentative est autorisée.`))return;
+  let pick=shuffle(Q.map((q,i)=>i)).slice(0,MAX);
   pick.sort((a,b)=>Object.keys(T).indexOf(Q[a][0])-Object.keys(T).indexOf(Q[b][0])||Math.random()-.5);
-  start(pick);
+  st={who,debut:Date.now(),fin:null};
+  run=pick.map(i=>({i,order:shuffle([0,1,2,3])}));idx=0;answers=[];
+  save();showQuiz();
 });
 
+function showQuiz(){
+  $("scoreLbl").textContent="répondues";
+  $("setup").hidden=true;$("result").hidden=true;$("quiz").hidden=false;$("liveScore").hidden=false;
+  $("scoreTot").textContent=run.length;$("scoreNum").textContent=answers.filter(a=>a).length;
+  drawQ();
+}
 function drawMetro(){
-  const voir=mode!=="exam"||fini,rangs=[];
+  const rangs=[];
   for(let d=0;d<run.length;d+=25)rangs.push(run.slice(d,d+25).map((r,k)=>{
     const j=d+k,c=T[Q[r.i][0]].c,a=answers[j];
-    const etat=a==null?"":(voir?(a.ok?"ok":"ko"):"done");
+    const etat=a==null?"":"done";
     const cls=["st",j===idx&&a==null&&!fini?"cur":"",etat].join(" ");
     const seg=k?`<span class="seg" style="background:${c}"></span>`:"";
     return `${seg}<span class="${cls}" style="--c:${c}"></span>`}).join(""));
@@ -321,56 +322,57 @@ function drawQ(){
   $("qMeta").textContent=`${t.n} · question ${idx+1} sur ${run.length}`;
   $("qText").innerHTML=fmt(q[1]);
   $("opts").innerHTML=r.order.map((o,p)=>`<button class="opt" data-o="${o}"><span class="k">${"ABCD"[p]}</span><span>${fmt(q[2][o])}</span></button>`).join("");
-  $("exp").innerHTML="";$("next").disabled=true;
-  $("next").textContent=idx===run.length-1?"Voir mon résultat":"Question suivante";
+  $("exp").innerHTML="";
+  const a=answers[idx];
+  if(a)document.querySelectorAll(".opt").forEach(b=>{b.disabled=true;if(+b.dataset.o===a.o)b.classList.add("picked")});
+  $("next").disabled=!a;
+  $("next").textContent=idx===run.length-1?"Terminer et voir mon résultat":"Question suivante";
   drawMetro();
-  $("opts").querySelector(".opt").focus({preventScroll:true});
+  (a?$("next"):$("opts").querySelector(".opt")).focus({preventScroll:true});
 }
 function choose(o){
   if(answers[idx]!=null)return;
-  const q=Q[run[idx].i],ok=o===q[3];
-  answers[idx]={o,ok};
-  if(mode==="exam"){
-    document.querySelectorAll(".opt").forEach(b=>{b.disabled=true;if(+b.dataset.o===o)b.classList.add("picked")});
-    $("scoreNum").textContent=answers.filter(a=>a).length;
-  }else{
-    document.querySelectorAll(".opt").forEach(b=>{b.disabled=true;const v=+b.dataset.o;if(v===q[3])b.classList.add("right");else if(v===o)b.classList.add("wrong")});
-    $("exp").innerHTML=`<div class="exp ${ok?"ok":"ko"}"><b>${ok?"Bonne réponse !":"Pas tout à fait."}</b>${fmt(q[4])}</div>`;
-    $("scoreNum").textContent=answers.filter(a=>a&&a.ok).length;
-  }
+  const q=Q[run[idx].i];
+  answers[idx]={o,ok:o===q[3]};save();
+  document.querySelectorAll(".opt").forEach(b=>{b.disabled=true;if(+b.dataset.o===o)b.classList.add("picked")});
+  $("scoreNum").textContent=answers.filter(a=>a).length;
   $("next").disabled=false;$("next").focus({preventScroll:true});
   drawMetro();
 }
 $("opts").addEventListener("click",e=>{const b=e.target.closest(".opt");if(b)choose(+b.dataset.o)});
-$("next").addEventListener("click",()=>{if(answers[idx]==null)return;if(idx<run.length-1){idx++;drawQ()}else showResult()});
-$("quit").addEventListener("click",()=>{answers.length?showResult():reset()});
+$("next").addEventListener("click",()=>{if(answers[idx]==null)return;if(idx<run.length-1){idx++;save();drawQ()}else terminer()});
+$("quit").addEventListener("click",()=>{
+  const reste=run.length-answers.filter(a=>a).length;
+  if(confirm(reste?`Il reste ${reste} question(s) sans réponse : elles compteront comme fausses.\n\nTerminer définitivement l'épreuve ?`:"Terminer définitivement l'épreuve ?"))terminer();
+});
 document.addEventListener("keydown",e=>{
   if($("quiz").hidden||e.altKey||e.ctrlKey||e.metaKey)return;
   const m={"1":0,"2":1,"3":2,"4":3,a:0,b:1,c:2,d:3}[e.key.toLowerCase()];
   if(m!=null&&answers[idx]==null){e.preventDefault();choose(run[idx].order[m])}
   else if((e.key==="Enter"||e.key==="ArrowRight")&&answers[idx]!=null){e.preventDefault();$("next").click()}
 });
+function terminer(){st.fin=Date.now();save();showResult()}
 
 function showResult(){
-  const done=run.filter((r,j)=>answers[j]),s=answers.filter(a=>a&&a.ok).length,t=done.length;
-  $("quiz").hidden=true;$("result").hidden=false;fini=true;$("liveScore").hidden=true;
-  const pct=t?Math.round(100*s/t):0;
+  fini=true;
+  const t=run.length,s=answers.filter(a=>a&&a.ok).length,rep=answers.filter(a=>a).length;
+  $("setup").hidden=true;$("quiz").hidden=true;$("result").hidden=false;$("liveScore").hidden=true;
+  const pct=t?Math.round(100*s/t):0,note=(20*s/t).toFixed(1).replace(".",",");
+  const w=st.who,verif=code([w.nom,w.fil,w.grp,s,t,st.debut,st.fin].join("|"));
+  $("rWho").innerHTML=`<dt>Étudiant</dt><dd>${esc(w.nom)}</dd><dt>Filière</dt><dd>${esc(w.fil)}</dd><dt>Groupe</dt><dd>${esc(w.grp)}</dd><dt>Terminé le</dt><dd>${quand(st.fin)}</dd><dt>Durée</dt><dd>${Math.max(1,Math.round((st.fin-st.debut)/60000))} min</dd><dt>Code</dt><dd>${verif}</dd>`;
   $("rScore").innerHTML=`${s}<small> / ${t}</small>`;
-  $("rVerdict").textContent=pct>=90?`${pct} % — excellent, le cours est maîtrisé.`:pct>=70?`${pct} % — bon résultat, quelques notions à revoir.`:pct>=50?`${pct} % — la moitié du chemin : relisez les explications ci-dessous.`:`${pct} % — reprenez les cours en difficulté, puis refaites vos erreurs.`;
-  const best=store.get("qcm-cm-android-best",null);
-  if(t>=5&&(!best||s/t>best.s/best.t))store.set("qcm-cm-android-best",{s,t});
-  const by={};done.forEach((r,j)=>{const k=Q[r.i][0];by[k]=by[k]||{s:0,t:0};by[k].t++;if(answers[run.indexOf(r)].ok)by[k].s++});
+  $("rVerdict").textContent=`Note : ${note} / 20 · ${pct} % · ${rep} question${rep>1?"s":""} répondue${rep>1?"s":""} sur ${t}.`;
+  const by={};run.forEach((r,j)=>{const k=Q[r.i][0];by[k]=by[k]||{s:0,t:0};by[k].t++;if(answers[j]&&answers[j].ok)by[k].s++});
   $("rBars").innerHTML=Object.keys(T).filter(k=>by[k]).map(k=>`<div class="bar" style="--c:${T[k].c}"><span>${T[k].n}</span><span class="tr"><span class="fl" style="width:${100*by[k].s/by[k].t}%"></span></span><span class="v">${by[k].s} / ${by[k].t}</span></div>`).join("");
-  const errs=run.map((r,j)=>({r,a:answers[j]})).filter(x=>x.a&&!x.a.ok);
-  $("rReview").innerHTML=errs.length?`<p class="label">À revoir (${errs.length}) — note sur 20 : ${t?(20*s/t).toFixed(1).replace(".",","):"0"}</p><ul class="rev">${errs.map(({r,a})=>{const q=Q[r.i];return `<li><p><b>${fmt(q[1])}</b></p><p class="yours">Votre réponse : ${fmt(q[2][a.o])}</p><p class="good">Bonne réponse : ${fmt(q[2][q[3]])}</p><p class="why">${fmt(q[4])}</p></li>`}).join("")}</ul>`:`<p class="label">Aucune erreur : sans faute, 20 / 20.</p>`;
-  $("retryErr").hidden=!errs.length;
-  $("retryErr").onclick=()=>start(shuffle(errs.map(x=>x.r.i)));
-  drawMetro();
-  $("result").scrollIntoView({behavior:"smooth",block:"start"});
+  $("rReview").innerHTML=`<p class="hint">Évaluation terminée : une seule tentative est autorisée. Faites une capture d'écran de cette page ou imprimez-la et remettez-la à l'enseignant.</p>`;
+  $("metro").innerHTML="";
 }
-function reset(){$("quiz").hidden=true;$("result").hidden=true;$("setup").hidden=false;$("liveScore").hidden=true;drawSetup()}
-$("again").addEventListener("click",reset);
-drawSetup();
+$("print").addEventListener("click",()=>print());
+
+if(st&&st.run){
+  run=st.run;answers=st.answers||[];idx=Math.min(st.idx||0,run.length-1);
+  st.fin?showResult():showQuiz();
+}
 }
 </script>
 </body>
