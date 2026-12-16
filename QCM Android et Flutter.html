@@ -76,6 +76,8 @@ header p{margin:8px 0 0;color:var(--mute)}
 .idf input:focus-visible{outline:3px solid #0a5cff;outline-offset:1px}
 .idf .chk{display:flex;gap:10px;align-items:flex-start;font-weight:400}
 .idf .chk input{width:20px;height:20px;margin-top:3px;flex:none}
+.msg{margin:0;padding:12px 16px;border-radius:12px;background:var(--kobg);color:var(--ko);font-weight:600}
+.msg.ok{background:var(--okbg);color:var(--ok)}
 .rules{margin:4px 0;padding-left:20px;color:var(--mute)}
 .who{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0 0 22px;padding:16px 18px;border-radius:14px;background:var(--bg)}
 .who dt{color:var(--mute)}.who dd{margin:0;font-weight:800}
@@ -89,12 +91,13 @@ header p{margin:8px 0 0;color:var(--mute)}
     <label>Groupe<input id="fGrp" name="groupe" required maxlength="30" placeholder="Ex. G1"></label>
     <ul class="rules">
       <li><b>100 questions</b> sur les CM 1 à 5, mode examen : aucune correction pendant l'épreuve.</li>
-      <li><b>Une seule tentative</b> : une fois commencé, le QCM ne peut pas être recommencé sur cet appareil.</li>
+      <li><b>Une seule tentative</b> : votre nom est enregistré dès le début ; vous ne pourrez pas recommencer, même sur un autre appareil. Saisissez votre nom exactement comme sur la liste de classe.</li>
       <li>Si la page se ferme, vous reprenez là où vous en étiez.</li>
-      <li>À la fin, faites une capture d'écran (ou imprimez) votre résultat et remettez-la à l'enseignant.</li>
+      <li>Votre note est envoyée automatiquement à l'enseignant à la fin. Gardez aussi une capture d'écran de votre résultat.</li>
     </ul>
     <label class="chk"><input type="checkbox" id="fOk" required> J'ai lu les consignes et je certifie être la personne identifiée ci-dessus.</label>
     <div class="go"><button class="btn" id="start" type="submit">Commencer l'évaluation</button><span class="hint" id="avail"></span></div>
+    <p class="msg" id="msg" role="alert" hidden></p>
   </form>
 </section>
 
@@ -278,7 +281,11 @@ const fmt=s=>esc(s).replace(/`([^`]+)`/g,"<code>$1</code>");
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
+// URL du déploiement Google Apps Script (voir google-apps-script/README.md)
+const API="";
 const KEY="qcm-android-flutter-eval-v1",MAX=100;
+const api=async body=>{const r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)});if(!r.ok)throw new Error(r.status);return r.json()};
+const msg=(t,ok)=>{$("msg").hidden=!t;$("msg").textContent=t||"";$("msg").classList.toggle("ok",!!ok)};
 let st=store.get(KEY,null); // {who,run,answers,idx,debut,fin}
 let fini=false,run=[],idx=0,answers=[];
 const save=()=>{st.run=run;st.answers=answers;st.idx=idx;store.set(KEY,st)};
@@ -286,16 +293,28 @@ const quand=t=>new Date(t).toLocaleString("fr-FR",{dateStyle:"long",timeStyle:"s
 const code=str=>{let h=2166136261;for(const c of str){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return (h>>>0).toString(36).toUpperCase().padStart(7,"0").slice(-7)};
 
 $("avail").textContent=`${Math.min(MAX,Q.length)} questions · mode examen`;
-$("idForm").addEventListener("submit",e=>{
+if(!API){$("start").disabled=true;msg("L'évaluation n'est pas encore ouverte.")}
+$("idForm").addEventListener("submit",async e=>{
   e.preventDefault();
   if(store.get(KEY,null))return location.reload();
   const clean=v=>v.trim().replace(/\s+/g," ");
   const who={nom:clean($("fNom").value),fil:clean($("fFil").value),grp:clean($("fGrp").value)};
-  if(!who.nom||!who.fil||!who.grp)return;
+  if(!who.nom||!who.fil||!who.grp||!API)return;
   if(!confirm(`Confirmer le début de l'évaluation ?\n\n${who.nom}\n${who.fil} · ${who.grp}\n\nUne seule tentative est autorisée.`))return;
+  $("start").disabled=true;$("start").textContent="Vérification…";msg("");
+  let res;
+  try{res=await api({action:"start",...who,ua:navigator.userAgent})}
+  catch(err){res={ok:false,error:"reseau"}}
+  $("start").disabled=false;$("start").textContent="Commencer l'évaluation";
+  if(!res.ok){
+    msg(res.error==="deja"?`Une tentative existe déjà pour ${who.nom} (${who.fil} · ${who.grp}). Une seule tentative est autorisée : contactez l'enseignant en cas de problème.`
+      :res.error==="reseau"?"Connexion impossible. Vérifiez votre connexion Internet et réessayez."
+      :"Erreur du serveur. Réessayez dans un instant.");
+    return;
+  }
   let pick=shuffle(Q.map((q,i)=>i)).slice(0,MAX);
   pick.sort((a,b)=>Object.keys(T).indexOf(Q[a][0])-Object.keys(T).indexOf(Q[b][0])||Math.random()-.5);
-  st={who,debut:Date.now(),fin:null};
+  st={who,token:res.token,debut:Date.now(),fin:null,envoye:false};
   run=pick.map(i=>({i,order:shuffle([0,1,2,3])}));idx=0;answers=[];
   save();showQuiz();
 });
@@ -351,27 +370,49 @@ document.addEventListener("keydown",e=>{
   if(m!=null&&answers[idx]==null){e.preventDefault();choose(run[idx].order[m])}
   else if((e.key==="Enter"||e.key==="ArrowRight")&&answers[idx]!=null){e.preventDefault();$("next").click()}
 });
-function terminer(){st.fin=Date.now();save();showResult()}
+function terminer(){st.fin=Date.now();save();showResult();envoyer()}
+function bilan(){
+  const t=run.length,s=answers.filter(a=>a&&a.ok).length,rep=answers.filter(a=>a).length;
+  const by={};run.forEach((r,j)=>{const k=Q[r.i][0];by[k]=by[k]||{s:0,t:0};by[k].t++;if(answers[j]&&answers[j].ok)by[k].s++});
+  const w=st.who,verif=code([w.nom,w.fil,w.grp,s,t,st.debut,st.fin].join("|"));
+  return {t,s,rep,by,verif};
+}
+function etatEnvoi(){
+  const el=$("rSend");if(!el)return;
+  el.className="msg"+(st.envoye?" ok":"");el.hidden=false;
+  el.innerHTML=st.envoye?"✓ Résultat enregistré auprès de l'enseignant.":st.envoi?"Envoi du résultat en cours…":`Le résultat n'a pas encore été envoyé. <button class="btn ghost" id="resend" type="button" style="min-height:38px;margin-left:8px">Réessayer</button>`;
+  const b=$("resend");if(b)b.onclick=envoyer;
+}
+async function envoyer(){
+  if(st.envoye||st.envoi||!API)return;
+  const {t,s,rep,by,verif}=bilan();
+  st.envoi=true;etatEnvoi();
+  try{
+    const res=await api({action:"finish",token:st.token,score:s,total:t,rep,duree:Math.max(1,Math.round((st.fin-st.debut)/60000)),code:verif,
+      detail:Object.keys(T).filter(k=>by[k]).map(k=>`${k.toUpperCase()} ${by[k].s}/${by[k].t}`).join(" · ")});
+    if(res.ok)st.envoye=true;
+  }catch(err){}
+  st.envoi=false;save();etatEnvoi();
+}
 
 function showResult(){
   fini=true;
-  const t=run.length,s=answers.filter(a=>a&&a.ok).length,rep=answers.filter(a=>a).length;
+  const {t,s,rep,by,verif}=bilan(),w=st.who;
   $("setup").hidden=true;$("quiz").hidden=true;$("result").hidden=false;$("liveScore").hidden=true;
   const pct=t?Math.round(100*s/t):0,note=(20*s/t).toFixed(1).replace(".",",");
-  const w=st.who,verif=code([w.nom,w.fil,w.grp,s,t,st.debut,st.fin].join("|"));
   $("rWho").innerHTML=`<dt>Étudiant</dt><dd>${esc(w.nom)}</dd><dt>Filière</dt><dd>${esc(w.fil)}</dd><dt>Groupe</dt><dd>${esc(w.grp)}</dd><dt>Terminé le</dt><dd>${quand(st.fin)}</dd><dt>Durée</dt><dd>${Math.max(1,Math.round((st.fin-st.debut)/60000))} min</dd><dt>Code</dt><dd>${verif}</dd>`;
   $("rScore").innerHTML=`${s}<small> / ${t}</small>`;
   $("rVerdict").textContent=`Note : ${note} / 20 · ${pct} % · ${rep} question${rep>1?"s":""} répondue${rep>1?"s":""} sur ${t}.`;
-  const by={};run.forEach((r,j)=>{const k=Q[r.i][0];by[k]=by[k]||{s:0,t:0};by[k].t++;if(answers[j]&&answers[j].ok)by[k].s++});
   $("rBars").innerHTML=Object.keys(T).filter(k=>by[k]).map(k=>`<div class="bar" style="--c:${T[k].c}"><span>${T[k].n}</span><span class="tr"><span class="fl" style="width:${100*by[k].s/by[k].t}%"></span></span><span class="v">${by[k].s} / ${by[k].t}</span></div>`).join("");
-  $("rReview").innerHTML=`<p class="hint">Évaluation terminée : une seule tentative est autorisée. Faites une capture d'écran de cette page ou imprimez-la et remettez-la à l'enseignant.</p>`;
+  $("rReview").innerHTML=`<p class="msg" id="rSend" role="status" hidden></p><p class="hint">Évaluation terminée : une seule tentative est autorisée. Gardez une capture d'écran de cette page.</p>`;
   $("metro").innerHTML="";
+  st.envoi=false;etatEnvoi();
 }
 $("print").addEventListener("click",()=>print());
 
 if(st&&st.run){
   run=st.run;answers=st.answers||[];idx=Math.min(st.idx||0,run.length-1);
-  st.fin?showResult():showQuiz();
+  if(st.fin){showResult();envoyer()}else showQuiz();
 }
 }
 </script>
