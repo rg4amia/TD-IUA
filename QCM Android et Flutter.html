@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QCM Android et Flutter</title>
+<meta name="claude:search" content="Un QCM interactif de 100 questions sur la programmation mobile Android avec Flutter : écosystème Android, langage Dart, widgets et Material 3, navigation, gestion d'état, réseau et persistance, intégration Android, tests et publication sur Google Play. On choisit les cours, le nombre de questions et le mode entraînement ou examen, puis on obtient un bilan par cours. La progression s'affiche comme une ligne de métro. Quiz, questionnaire à choix multiples, révision d'examen.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clair, encourageant, précis — un outil de révision.
+   IDEA: un plan de métro : chaque thème est une ligne colorée, chaque question une station.
+   PICTURE: la ligne de progression + la carte question, au centre, prête à l'emploi.
+   COLOUR and TYPE: blanc, cinq lignes bleu / ambre / violet / cyan / magenta, une par cours ; vert juste, rouge faux. Figtree 800 + Figtree.
+   LAYOUT: une colonne calme de 760px ; la ligne de métro en tête, la question dessous. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#0e1116,#f1f3f6);--mute:light-dark(#5b6470,#9aa3ad);--rule:light-dark(#e4e7ec,#262b33);--card:light-dark(#f6f7f9,#161a20);--ok:#00a05a;--ko:#e6261f;--okbg:light-dark(#e3f6ec,#0f2a1d);--kobg:light-dark(#fde8e7,#2e1513)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-weight:800;line-height:1.05;text-wrap:balance;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid #0a5cff;outline-offset:2px}
+.wrap{max-width:760px;margin:0 auto;padding:clamp(24px,4vw,48px) max(4vw,16px) 64px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+header{display:flex;gap:16px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin-bottom:28px}
+header h1{font-size:clamp(30px,5vw,44px)}
+header p{margin:8px 0 0;color:var(--mute)}
+.score{font-weight:800;font-size:15px;color:var(--mute);white-space:nowrap}
+.score b{font-size:28px;color:var(--ink)}
+</style>
+<header>
+  <div><h1>QCM Android et Flutter</h1><p>Programmation mobile Android avec Flutter · Licence 3 · 100 questions sur les cours magistraux 1 à 5.</p></div>
+  <div class="score" id="liveScore" hidden><b id="scoreNum">0</b> / <span id="scoreTot">0</span> <span id="scoreLbl">bonnes réponses</span></div>
+</header>
+
+<style>
+.metro{display:grid;gap:10px;margin:0 0 28px;padding:10px 2px}
+.mrow{display:flex;align-items:center}
+.seg{flex:1 1 0;height:8px;border-radius:4px;margin:0 -2px}
+.st{flex:none;width:18px;height:18px;border-radius:50%;background:var(--bg);border:4px solid var(--c);position:relative;z-index:1;transition:transform .2s}
+.st.cur{transform:scale(1.45);box-shadow:0 0 0 4px var(--bg)}
+.st.ok,.st.done{background:var(--c)}
+.st.ko{border-color:var(--ko);background:var(--bg)}
+.st.ko::after{content:"";position:absolute;inset:2px;background:linear-gradient(45deg,transparent 42%,var(--ko) 42% 58%,transparent 58%),linear-gradient(-45deg,transparent 42%,var(--ko) 42% 58%,transparent 58%)}
+.metro:empty{display:none}
+@media(max-width:520px){.st{width:12px;height:12px;border-width:3px}.seg{height:6px}}
+</style>
+<div class="metro" id="metro" aria-hidden="true"></div>
+
+<style>
+.panel{background:var(--card);border-radius:20px;padding:clamp(20px,4vw,32px)}
+.label{font-weight:800;margin:0 0 10px;font-size:17px}
+.lines{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-bottom:24px}
+.line{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 14px;border-radius:14px;border:2px solid var(--rule);background:var(--bg);text-align:left;font-weight:600}
+.line[aria-pressed=true]{border-color:var(--c)}
+.line[aria-pressed=false]{opacity:.55}
+.dot{flex:none;width:30px;height:30px;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;font-weight:800;font-size:15px}
+.line small{display:block;color:var(--mute);font-weight:400;font-size:13px}
+.seg-ctl{display:inline-flex;border:2px solid var(--rule);border-radius:14px;overflow:hidden;margin-bottom:24px}
+.seg-ctl button{min-height:46px;padding:0 18px;border:0;background:var(--bg);font-weight:600}
+.seg-ctl button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.go{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.btn{min-height:50px;padding:0 26px;border-radius:14px;border:0;background:#0a5cff;color:#fff;font-weight:800;font-size:17px}
+.btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--rule)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.hint{color:var(--mute);font-size:14px}
+</style>
+<section class="panel" id="setup">
+  <p class="label">Cours à réviser</p>
+  <div class="lines" id="lines"></div>
+  <p class="label">Nombre de questions</p>
+  <div class="seg-ctl" id="count">
+    <button data-n="20" aria-pressed="true">20</button><button data-n="50" aria-pressed="false">50</button><button data-n="0" aria-pressed="false">Toutes</button>
+  </div>
+  <p class="label">Mode</p>
+  <div class="seg-ctl" id="mode">
+    <button data-m="train" aria-pressed="true">Entraînement</button><button data-m="exam" aria-pressed="false">Examen</button>
+  </div>
+  <p class="hint" id="modeHint" style="margin:-14px 0 22px"></p>
+  <div class="go"><button class="btn" id="start">Commencer le QCM</button><span class="hint" id="avail"></span></div>
+  <p class="hint" id="best" style="margin:18px 0 0"></p>
+</section>
+
+<style>
+.qhead{display:flex;align-items:center;gap:12px;margin-bottom:14px;color:var(--mute);font-weight:600;font-size:15px}
+.qhead .dot{width:28px;height:28px}
+.q{font-size:clamp(21px,3.2vw,27px);font-weight:800;line-height:1.25;margin:0 0 22px;text-wrap:pretty}
+.opts{display:grid;gap:10px}
+.opt{display:flex;gap:14px;align-items:center;min-height:58px;padding:10px 16px;border-radius:14px;border:2px solid var(--rule);background:var(--bg);text-align:left;font-size:17px;transition:border-color .15s,background .15s}
+.opt:hover:not(:disabled){border-color:var(--ink)}
+.opt .k{flex:none;width:32px;height:32px;border-radius:9px;background:var(--card);display:grid;place-items:center;font-weight:800;font-size:15px}
+.opt code,.q code,.exp code,.rev code{font:600 .92em ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.opt:disabled{cursor:default}
+.opt.right{border-color:var(--ok);background:var(--okbg)}
+.opt.right .k{background:var(--ok);color:#fff}
+.opt.wrong{border-color:var(--ko);background:var(--kobg)}
+.opt.wrong .k{background:var(--ko);color:#fff}
+.opt.picked{border-color:var(--ink);background:var(--card)}
+.opt.picked .k{background:var(--ink);color:var(--bg)}
+.exp{margin-top:18px;padding:16px 18px;border-radius:14px;background:var(--card);animation:rise .25s ease-out}
+.exp b{display:block;font-size:17px;margin-bottom:4px}
+.exp.ok b{color:var(--ok)}.exp.ko b{color:var(--ko)}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.nav{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:20px;flex-wrap:wrap}
+</style>
+<section id="quiz" hidden>
+  <div class="panel">
+    <div class="qhead"><span class="dot" id="qDot"></span><span id="qMeta"></span></div>
+    <p class="q" id="qText"></p>
+    <div class="opts" id="opts"></div>
+    <div id="exp"></div>
+  </div>
+  <div class="nav"><button class="btn ghost" id="quit">Arrêter</button><span class="hint">Touches 1–4 pour répondre, Entrée pour continuer</span><button class="btn" id="next" disabled>Question suivante</button></div>
+</section>
+
+<style>
+.big{font-size:clamp(56px,11vw,96px);font-weight:800;line-height:1}
+.big small{font-size:.35em;color:var(--mute)}
+.verdict{font-size:20px;font-weight:600;margin:8px 0 26px}
+.bars{display:grid;gap:12px;margin-bottom:28px}
+.bar{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:12px;align-items:center;font-weight:600}
+.bar .tr{height:14px;border-radius:7px;background:var(--rule);overflow:hidden}
+.bar .fl{display:block;height:100%;border-radius:7px;background:var(--c);animation:grow .7s ease-out}
+@keyframes grow{from{width:0}}
+.bar .v{text-align:right;white-space:nowrap;color:var(--mute)}
+@media(max-width:520px){.bar{grid-template-columns:minmax(0,1fr) 4em}.bar .tr{grid-column:1/-1;grid-row:2}}
+.rev{list-style:none;padding:0;margin:0 0 28px;display:grid;gap:12px}
+.rev li{padding:16px 18px;border-radius:14px;background:var(--bg)}
+.rev p{margin:4px 0}
+.rev .yours{color:var(--ko)}.rev .good{color:var(--ok);font-weight:600}
+.rev .why{color:var(--mute);font-size:15px}
+</style>
+<section id="result" hidden>
+  <div class="panel">
+    <div class="big" id="rScore"></div>
+    <p class="verdict" id="rVerdict"></p>
+    <p class="label">Résultat par cours</p>
+    <div class="bars" id="rBars"></div>
+    <div id="rReview"></div>
+    <div class="go"><button class="btn" id="retryErr">Refaire mes erreurs</button><button class="btn ghost" id="again">Nouveau QCM</button></div>
+  </div>
+</section>
+
+</div>
+<script>
+{
+const T={
+  c1:{n:"CM 1 · Écosystème",d:"Android, approches, architecture de Flutter",c:"#0a5cff"},
+  c2:{n:"CM 2 · Dart",d:"Types, null safety, POO, asynchronisme",c:"#e0a000"},
+  c3:{n:"CM 3 · Widgets",d:"Cycle de vie, mise en page, Material 3",c:"#8e44ad"},
+  c4:{n:"CM 4 · État et réseau",d:"Navigation, Provider, HTTP, persistance",c:"#0097a7"},
+  c5:{n:"CM 5 · Android et publication",d:"Plugins, permissions, tests, Google Play",c:"#d6338a"}
+};
+// [cours, question, [options], index bonne réponse, explication] — d'après Android_CM_complet.pdf
+const Q=[
+["c1", "Selon le cours, quelle est la part de marché mondiale approximative d'Android ?", ["Environ 70 %", "Environ 30 %", "Environ 50 %", "Environ 95 %"], 0, "Ordre de grandeur StatCounter : environ 70 % pour Android, 30 % pour iOS ; plus de 80 % en Afrique subsaharienne."],
+["c1", "Sur quel noyau repose Android ?", ["Linux", "XNU (Darwin)", "Windows NT", "FreeBSD"], 0, "Android est un système ouvert (AOSP) à base de noyau Linux ; iOS repose sur XNU."],
+["c1", "Quel composant Android représente un écran avec lequel l'utilisateur interagit ?", ["Activity", "Service", "BroadcastReceiver", "ContentProvider"], 0, "Une Activity est un écran (ex. écran de connexion) ; un Service travaille sans interface."],
+["c1", "Quel composant Android réagit à un événement système comme « batterie faible » ?", ["BroadcastReceiver", "Activity", "Service", "ContentProvider"], 0, "Le BroadcastReceiver réagit aux événements système : batterie faible, redémarrage."],
+["c1", "Comment les composants d'une application Android communiquent-ils ?", ["Par des Intents, explicites ou implicites", "Par des MethodChannel", "Par des Streams Dart", "Par des fichiers partagés"], 0, "Les composants communiquent par Intents, des messages asynchrones explicites ou implicites."],
+["c1", "Côté Android, qu'est-ce qu'une application Flutter ?", ["Une seule activité, MainActivity, qui hérite de FlutterActivity", "Une activité par écran Flutter", "Un Service en arrière-plan", "Un ContentProvider"], 0, "Le moteur Flutter dessine toute l'interface dans une seule activité ; les autres composants restent accessibles par plugins ou Kotlin."],
+["c1", "Un utilisateur sous Android 7 veut installer une application dont le `minSdk` vaut 26. Que se passe-t-il ?", ["L'application ne s'installe pas", "Elle s'installe sans les fonctions récentes", "Elle plante au démarrage", "Google Play la recompile pour lui"], 0, "En dessous du minSdk (version minimale supportée), l'application ne s'installe pas."],
+["c1", "Quel est le rôle de `targetSdk` ?", ["La version pour laquelle l'application est testée ; il active les comportements récents", "La version minimale supportée", "La version du SDK utilisée pour compiler", "La version de Dart acceptée"], 0, "targetSdk active les comportements récents (permissions, bord à bord…) ; Google Play impose une valeur récente chaque année."],
+["c1", "Qu'appelle-t-on la fragmentation d'Android ?", ["Le fait que des versions anciennes restent longtemps en circulation", "Le découpage d'un APK en plusieurs fichiers", "La séparation entre Dart et Kotlin", "La fragmentation de la mémoire vive"], 0, "Android est adapté par chaque fabricant et les anciennes versions persistent : c'est la fragmentation."],
+["c1", "Quel niveau d'API correspond à Android 15 ?", ["API 35", "API 34", "API 36", "API 33"], 0, "Cours 1 : API 34 = Android 14, API 35 = Android 15, API 36 = Android 16."],
+["c1", "Qu'est-ce que le « bac à sable » d'Android ?", ["Chaque application s'exécute dans son propre processus, sous un UID Linux distinct", "Un émulateur de test", "Un dossier partagé entre toutes les applications", "Le mode debug de Flutter"], 0, "L'isolement par processus et UID protège chaque application des autres."],
+["c1", "Quelle approche embarque une application web dans une WebView (Cordova, Ionic/Capacitor) ?", ["L'approche hybride", "L'approche native", "La PWA", "Le multiplateforme compilé"], 0, "Hybride : réutilise les compétences web, mais rendu et fluidité inférieurs au natif."],
+["c1", "Comment Flutter affiche-t-il ses boutons et ses listes sur Android ?", ["Il les dessine lui-même sur un canevas avec son moteur Impeller", "Il utilise les composants natifs d'Android", "Il les affiche dans une WebView", "Il les convertit en Jetpack Compose"], 0, "Flutter ne dépend pas des composants natifs : chaque pixel est dessiné par son moteur."],
+["c1", "En quel langage le moteur de Flutter est-il écrit ?", ["C++", "Dart", "Kotlin", "Java"], 0, "Le framework est en Dart ; le moteur (exécution Dart, rendu Impeller, texte) est en C++."],
+["c1", "Quel est le rôle de l'embedder Flutter sur Android ?", ["Créer la surface d'affichage, transmettre gestes et cycle de vie, ouvrir les canaux vers Kotlin", "Compiler le code Dart en AOT", "Fournir les widgets Material", "Télécharger les paquets de pub.dev"], 0, "Sur Android, l'embedder est la FlutterActivity."],
+["c1", "Comment le code Dart est-il compilé en mode debug ?", ["En JIT, dans une machine virtuelle Dart, avec hot reload", "En AOT, en code machine ARM", "En JavaScript", "Il n'est pas compilé"], 0, "Debug = JIT + hot reload + assertions ; release = AOT, code machine optimisé."],
+["c1", "Pourquoi ne faut-il jamais juger les performances d'une application en mode debug ?", ["Le code n'y est pas compilé en natif", "L'écran y est plus petit", "Le hot reload y est désactivé", "Les assertions y sont supprimées"], 0, "En debug, le code tourne en JIT avec assertions actives ; on mesure en mode profile sur un vrai téléphone."],
+["c1", "Quelle commande produit un Android App Bundle pour Google Play ?", ["`flutter build appbundle`", "`flutter build apk --release`", "`flutter run --profile`", "`flutter create`"], 0, "L'App Bundle (.aab) est le format exigé par Google Play."],
+["c1", "Dans `version: 1.0.0+1` du fichier pubspec.yaml, que représente le `1` après le `+` ?", ["Le numéro de build (versionCode)", "Le nom de version visible (versionName)", "La version minimale de Dart", "Le nombre de plateformes ciblées"], 0, "1.0.0 est le versionName ; +1 est le versionCode, incrémenté à chaque publication."],
+["c1", "À quoi sert l'option `--org` de `flutter create` ?", ["Fixer l'identifiant d'application en notation de domaine inversé", "Choisir l'organisation GitHub du projet", "Limiter les plateformes générées", "Nommer le dossier du projet"], 0, "Exemple : --org cm.univ.l3info donne cm.univ.l3info.campus, unique sur Google Play."],
+["c2", "Après `var nom = 'Awa';`, quel est le type de `nom` ?", ["String, pour toujours : le typage reste statique", "dynamic", "Object", "Il peut changer à chaque affectation"], 0, "var laisse le compilateur inférer le type ; il ne change plus ensuite."],
+["c2", "Que se passe-t-il avec `if (1) { … }` en Dart ?", ["Erreur : pas de conversion implicite vers bool", "La condition est vraie", "La condition est fausse", "Un simple avertissement"], 0, "Le type bool n'accepte que true et false : if (1) est une erreur."],
+["c2", "Que renvoie `double.tryParse('3,5')` ?", ["null", "3.5", "3", "Une FormatException"], 0, "tryParse renvoie null en cas d'échec ; la virgule n'est pas un séparateur décimal en Dart."],
+["c2", "Que vaut `7 ~/ 2` ?", ["3", "3.5", "4", "1"], 0, "~/ est la division entière."],
+["c2", "`const jours = ['lun', 'mar']; jours.add('jeu');` : que se passe-t-il ?", ["Erreur à l'exécution", "Erreur de compilation", "La liste contient trois jours", "L'ajout est ignoré"], 0, "Une valeur const est profondément immuable ; l'erreur survient à l'exécution."],
+["c2", "Que se passe-t-il si l'on lit une variable `late` avant de l'avoir initialisée ?", ["Une erreur à l'exécution", "Elle vaut null", "Elle vaut une valeur par défaut", "Rien, la lecture est ignorée"], 0, "late est une promesse d'initialiser avant la première lecture ; sinon, erreur à l'exécution."],
+["c2", "Depuis quelle version Dart distingue-t-il types nullables et non nullables ?", ["Dart 2.12", "Dart 3.0", "Dart 2.0", "Dart 1.0"], 0, "La null safety est garantie par le compilateur depuis Dart 2.12."],
+["c2", "Que fait l'opérateur `??=` ?", ["Il affecte une valeur seulement si la variable vaut null", "Il compare une valeur à null", "Il accède à un membre si l'objet n'est pas nul", "Il affirme que la valeur n'est pas nulle"], 0, "surnom ??= 'K' n'affecte 'K' que si surnom vaut null."],
+["c2", "Qu'est-ce que la promotion de type ?", ["Après un test `s == null`, le compilateur sait que `s` n'est plus nul", "La conversion automatique d'un int en double", "Le passage d'une classe à sa classe mère", "Le changement de type d'une variable var"], 0, "Dans int longueur(String? s), après if (s == null) return 0;, s est promu en String."],
+["c2", "Avec `void inscrire({required String nom, String filiere = 'Informatique', int? annee})`, quel appel est valide ?", ["`inscrire(nom: 'Ali', annee: 3)`", "`inscrire('Ali')`", "`inscrire(filiere: 'Maths')`", "`inscrire(annee: 3)`"], 0, "nom est requis et nommé ; filiere a une valeur par défaut ; annee est facultatif."],
+["c2", "Avec `int Function(int) multiplicateur(int k) => (x) => x * k;`, que vaut `multiplicateur(3)(5)` ?", ["15", "8", "3", "5"], 0, "La fonction renvoyée capture k = 3 : c'est une fermeture."],
+["c2", "Qu'est-ce qu'une fermeture (closure) ?", ["Une fonction qui capture les variables de son environnement", "Une fonction qui ferme un fichier", "Une classe sealed", "Un stream terminé"], 0, "Exemple du cours : (x) => x * k capture k."],
+["c2", "Comment rend-on un membre privé en Dart ?", ["En préfixant son nom par `_` : il est privé au fichier", "Avec le mot-clé private", "Avec le mot-clé protected", "Avec l'annotation @private"], 0, "La confidentialité se fait par bibliothèque (fichier)."],
+["c2", "Quel mot-clé permet de réutiliser l'implémentation d'une classe mère ?", ["extends", "implements", "with", "mixin"], 0, "extends : héritage simple ; implements oblige à tout redéfinir ; with applique un mixin."],
+["c2", "À quoi sert un mixin ?", ["Apporter attributs et méthodes à plusieurs classes sans héritage multiple", "Déclarer une interface vide", "Produire un Stream", "Rendre une classe immuable"], 0, "On l'applique avec with ; Flutter l'utilise pour les animations (TickerProviderStateMixin)."],
+["c2", "Avec `extension FormatFcfa on int { String get fcfa => '$this FCFA'; }`, qu'affiche `print(2500.fcfa)` ?", ["2500 FCFA", "Une erreur de compilation", "FCFA", "2500"], 0, "Une extension ajoute des méthodes à un type existant, même s'il ne nous appartient pas."],
+["c2", "Qu'est-ce qu'un record en Dart 3 ?", ["Un regroupement immuable de valeurs de types différents, comparé par valeur", "Un enregistrement de base de données", "Une classe mutable sans constructeur", "Un fichier de journal"], 0, "Exemple : (double, double) minMax(…) puis final (mini, maxi) = minMax(…)."],
+["c2", "Avec `final coef = <String, int>{'BD': 3};`, que renvoie `coef['X']` ?", ["null, car le type de retour est int?", "0", "Une exception", "La dernière valeur ajoutée"], 0, "Une clé absente renvoie null."],
+["c2", "Où le cours conseille-t-il de placer un calcul lourd de 200 ms ?", ["Dans un autre isolat, avec Isolate.run", "Dans une fonction async avec await", "Dans setState", "Dans un Stream"], 0, "Sur le fil principal, 200 ms de calcul provoquent des saccades (jank) : une image dure 16 ms à 60 Hz."],
+["c2", "Que faut-il faire d'une `StreamSubscription` devenue inutile ?", ["L'annuler avec cancel, sinon fuite mémoire", "Rien, Dart la libère", "Attendre sa fin avec await", "La convertir en Future"], 0, "listen renvoie une StreamSubscription à annuler quand on n'en a plus besoin."],
+["c3", "Comment Flutter construit-il un bouton ?", ["Par composition de petits widgets : texte, marge, décoration, détecteur de gestes", "Par héritage d'un TextView", "Avec le bouton natif d'Android", "Dans une WebView"], 0, "Flutter compose plutôt qu'il n'hérite : chaque widget a une seule responsabilité."],
+["c3", "Qu'est-ce qu'un widget ?", ["Un objet immuable qui décrit une partie de l'interface, sans rien dessiner lui-même", "Un objet mutable qui se redessine", "Un objet de rendu qui calcule sa taille", "Une Activity Android"], 0, "Comme il est immuable, on ne le modifie pas : on en crée un nouveau."],
+["c3", "Où vit l'état mutable d'un StatefulWidget ?", ["Dans un objet State séparé, conservé entre deux reconstructions", "Dans les attributs final du widget", "Dans une variable globale", "Dans MaterialApp"], 0, "Le widget reste immuable ; le State survit aux reconstructions."],
+["c3", "Depuis le State, comment lit-on le paramètre `depart` du widget ?", ["`widget.depart`", "`this.depart`", "`context.depart`", "`super.depart`"], 0, "widget donne accès aux paramètres du widget depuis l'état."],
+["c3", "Que fait `setState` ?", ["Il marque le widget comme « sale » ; Flutter rappelle build à l'image suivante", "Il redessine immédiatement tout l'écran", "Il sauvegarde l'état sur le disque", "Il recrée l'objet State"], 0, "Modifier une variable sans setState ne met pas l'écran à jour."],
+["c3", "Quelle méthode est appelée quand le parent fournit un nouveau widget de même type ?", ["didUpdateWidget", "didChangeDependencies", "initState", "deactivate"], 0, "didUpdateWidget sert à réagir au changement d'un paramètre."],
+["c3", "Où libère-t-on un `AnimationController`, une `StreamSubscription` ou un `Timer` ?", ["Dans dispose", "Dans build", "Dans initState", "Dans deactivate"], 0, "Tout ce qui est créé dans initState doit être libéré dans dispose, sinon fuite mémoire."],
+["c3", "Quel arbre conserve l'objet State ?", ["L'arbre des éléments", "L'arbre des widgets", "L'arbre de rendu", "L'arbre des routes"], 0, "Widgets : configuration éphémère ; éléments : instances durables qui conservent le State ; rendu : coûteux."],
+["c3", "À la même position, le nouveau widget n'a ni le même type ni la même clé que l'ancien. Que fait Flutter ?", ["Il détruit le sous-arbre et le recrée : l'état est perdu", "Il réutilise l'élément", "Il lève une erreur", "Il fusionne les deux widgets"], 0, "Même type et même clé → réutilisation ; sinon, destruction et recréation."],
+["c3", "Un `Container(width: 100)` est placé directement dans l'écran. Que se passe-t-il ?", ["Il occupe tout l'écran, car l'écran lui impose une taille fixe", "Il mesure 100 pixels logiques de large", "Erreur de mise en page", "Il est centré et mesure 100 de large"], 0, "Un enfant ne peut pas choisir une taille hors de ses contraintes."],
+["c3", "Qui fixe la position d'un widget ?", ["Son parent", "Le widget lui-même", "MediaQuery", "Le thème"], 0, "Les contraintes descendent, les tailles remontent, le parent fixe la position."],
+["c3", "Comment plusieurs `Expanded` d'une même `Row` se partagent-ils l'espace restant ?", ["Selon leur flex", "Toujours à parts égales", "Selon leur ordre", "Selon la taille de leur contenu"], 0, "Exemple : Expanded(flex: 2, child: …)."],
+["c3", "Dans un `Stack`, quel enfant apparaît au premier plan ?", ["Le dernier de la liste", "Le premier de la liste", "Le plus grand", "Celui qui a un Positioned"], 0, "Le premier est au fond, le dernier au premier plan."],
+["c3", "Quel bouton Material 3 porte l'action principale d'un écran, comme « Valider » ?", ["FilledButton", "TextButton", "OutlinedButton", "InkWell"], 0, "TextButton : faible importance ; OutlinedButton : action secondaire ; InkWell : zone cliquable."],
+["c3", "Quelle taille minimale le cours recommande-t-il pour une cible tactile ?", ["48 × 48 dp", "24 × 24 dp", "32 × 32 dp", "64 × 64 dp"], 0, "Recommandation d'accessibilité Android."],
+["c3", "Que doit renvoyer le `validator` d'un champ quand la valeur est correcte ?", ["null", "true", "La valeur saisie", "Une chaîne vide"], 0, "Sinon, il renvoie le message d'erreur à afficher."],
+["c3", "Quelle liste utiliser pour afficher des centaines d'éléments ?", ["ListView.builder (ou ListView.separated)", "ListView(children: […])", "Column", "SingleChildScrollView"], 0, "ListView.builder construit à la demande seulement les éléments visibles."],
+["c3", "Quel widget Material 3 remplace l'ancien BottomNavigationBar ?", ["NavigationBar", "TabBar", "Drawer", "BottomSheet"], 0, "NavigationBar accueille 3 à 5 destinations."],
+["c3", "À quoi correspond environ 1 dp (pixel logique) ?", ["1/160 de pouce", "1 pixel physique", "1 millimètre", "1/72 de pouce"], 0, "Les tailles en dp sont indépendantes de la densité de l'écran."],
+["c3", "Selon les points de rupture Material 3, une largeur est « compacte » quand elle est…", ["inférieure à 600 dp", "inférieure à 840 dp", "supérieure à 840 dp", "inférieure à 320 dp"], 0, "Compact < 600 dp, moyen 600 à 840 dp, étendu ≥ 840 dp."],
+["c4", "Que fait le bouton (ou le geste) retour d'Android dans une application Flutter ?", ["Il appelle automatiquement pop", "Il appelle push", "Il ferme toujours l'application", "Rien, il faut le programmer"], 0, "Le Navigator dépile la route du sommet."],
+["c4", "Comment un écran renvoie-t-il une valeur à l'écran précédent ?", ["`Navigator.of(context).pop(true)`", "`Navigator.of(context).push(true)`", "`return true;` dans build", "`setState(() => true)`"], 0, "L'écran appelant récupère le résultat avec await Navigator.of(context).push<bool>(…)."],
+["c4", "Quel widget intercepte le retour (formulaire non enregistré) et reste compatible avec le retour prédictif d'Android ?", ["PopScope", "SafeArea", "GestureDetector", "BackButton"], 0, "PopScope(canPop: !_modifie, onPopInvokedWithResult: …)."],
+["c4", "Après un `await`, que vérifie-t-on avant d'utiliser le `context` ?", ["`context.mounted`", "`context.size`", "`widget.key`", "`Navigator.canPop`"], 0, "context.mounted vérifie que l'écran existe encore."],
+["c4", "Avec go_router, que fait `context.go('/favoris')` ?", ["Il remplace la pile par celle de la route", "Il empile l'écran Favoris", "Il ferme l'application", "Il recharge les favoris"], 0, "context.push('/utilisateur/7') empile ; go remplace la pile."],
+["c4", "Avec go_router, où lit-on le paramètre `:id` du chemin `utilisateur/:id` ?", ["`state.pathParameters['id']`", "`context.params['id']`", "`widget.id`", "`route.arguments['id']`"], 0, "Les paramètres de chemin et de requête sont lus dans state."],
+["c4", "À quoi sert une redirection (redirect) avec go_router ?", ["Envoyer vers /connexion un utilisateur non authentifié", "Changer de langue", "Remplacer le thème", "Recharger les données"], 0, "Autres avantages : liens profonds et navigation à onglets."],
+["c4", "Quel élément de go_router gère une navigation à onglets ?", ["StatefulShellRoute", "NavigationBar seul", "PageView", "TabRoute"], 0, "Cité dans le cours parmi les avantages de go_router."],
+["c4", "Qu'est-ce que le « prop drilling » ?", ["Remonter l'état jusqu'à l'ancêtre commun, puis le transmettre par les constructeurs à chaque niveau", "Une erreur de compilation", "Un outil de profilage", "Une technique de test"], 0, "C'est ce qu'impose setState seul pour un état partagé."],
+["c4", "Le texte en cours de saisie dans un champ est un état…", ["éphémère (local) : setState suffit", "applicatif : il faut Provider", "persistant : il faut SQLite", "sécurisé : il faut le Keystore"], 0, "État éphémère : onglet sélectionné, saisie en cours, animation."],
+["c4", "Quelle solution de gestion d'état le cours recommande-t-il pour débuter ?", ["Provider + ChangeNotifier", "Bloc / Cubit", "InheritedWidget directement", "Riverpod"], 0, "Provider convient aux petites et moyennes applications et est recommandé pour débuter."],
+["c4", "Quelle solution repose sur des « fournisseurs déclarés globalement, testables, sans BuildContext » ?", ["Riverpod", "Provider", "Bloc", "setState"], 0, "Riverpod vise les applications moyennes à grandes."],
+["c4", "Quel est le principe de Bloc / Cubit ?", ["Des événements produisent des états, en flux unidirectionnel", "Un état local par widget", "Une base de données locale", "Une navigation par chemins"], 0, "Adapté aux équipes nombreuses et aux règles métier complexes."],
+["c4", "Quel est le rôle de `notifyListeners()` ?", ["Prévenir les écouteurs d'un ChangeNotifier qu'un changement a eu lieu", "Envoyer une notification Android", "Sauvegarder l'état sur le disque", "Lancer une requête HTTP"], 0, "Les widgets abonnés se reconstruisent alors."],
+["c4", "Où utilise-t-on `context.read<T>()` ?", ["Dans les gestionnaires d'événements, comme onPressed", "Dans build, pour s'abonner", "Dans initState uniquement", "Dans main"], 0, "read lit sans s'abonner ; watch lit et s'abonne, dans build."],
+["c4", "À quoi sert `context.select<T, R>(f)` ?", ["S'abonner à une partie seulement de l'état, pour limiter les reconstructions", "Lire sans s'abonner", "Choisir un écran", "Sélectionner un widget dans l'arbre"], 0, "Exemple : context.select<FavorisModel, bool>((m) => m.estFavori(u.id))."],
+["c4", "Quelles sont les deux règles du cours pour toute requête HTTP ?", ["Tester le code de statut et fixer un délai maximal (timeout)", "Utiliser POST et chiffrer le corps", "Passer par un Stream et un isolat", "Appeler la requête dans build"], 0, "La requête se fait dans une fonction async, jamais dans build."],
+["c4", "La permission INTERNET manque dans le manifeste principal. Que constate-t-on ?", ["L'application fonctionne en debug mais pas en release", "Elle ne compile pas", "Elle plante au démarrage", "Rien, Flutter ajoute la permission"], 0, "C'est la réponse à l'exercice 4.1, question 6."],
+["c4", "Où crée-t-on le Future affiché par un `FutureBuilder` ?", ["Dans initState", "Dans build", "Dans dispose", "Dans le constructeur du widget parent"], 0, "Créé dans build, il relancerait la requête à chaque reconstruction."],
+["c4", "Comment rafraîchit-on les données d'un `FutureBuilder` ?", ["En réaffectant le Future dans un setState, depuis un RefreshIndicator", "En rappelant build", "En recréant le FutureBuilder avec une clé", "C'est impossible"], 0, "Le RefreshIndicator ajoute le geste « tirer pour rafraîchir »."],
+["c4", "Quelle organisation le cours recommande-t-il ?", ["Écran → Modèle d'état → Dépôt → Service", "Écran → Service → Base de données", "Modèle d'état → Écran → Dépôt", "Service → Écran → Modèle d'état"], 0, "L'interface ne connaît jamais les URL : seul le dépôt sait d'où viennent les données."],
+["c4", "Où stocker un jeton d'authentification ?", ["flutter_secure_storage (Android Keystore)", "shared_preferences", "sqflite", "Un fichier dans le dossier des assets"], 0, "SharedPreferences et SQLite ne sont pas chiffrés : un jeton n'y a pas sa place."],
+["c5", "Pour accéder à une fonctionnalité du système, quelle est la première solution à envisager ?", ["Un plugin existant de pub.dev", "Un canal de plateforme écrit soi-même", "Des liaisons générées avec Pigeon", "Réécrire l'écran en Kotlin"], 0, "Les trois niveaux : plugin d'abord, puis canal de plateforme, puis liaisons générées."],
+["c5", "Qu'est-ce qu'un plugin Flutter ?", ["Un paquet qui contient du code Dart et du code natif", "Un paquet uniquement Dart", "Une extension d'Android Studio", "Un widget Material"], 0, "Kotlin pour Android, Swift pour iOS."],
+["c5", "Quel plugin le cours cite-t-il pour la position GPS ?", ["geolocator", "image_picker", "url_launcher", "share_plus"], 0, "image_picker : photo ; url_launcher : URL, appel ; share_plus : partage."],
+["c5", "Comment le code Kotlin répond-il à un appel reçu par un `MethodChannel` ?", ["Par success, error ou notImplemented", "Par ok ou ko", "Par un Intent", "Par un return Dart"], 0, "Le MethodCallHandler répond à chaque appel par l'une de ces trois méthodes de result."],
+["c5", "Le code Kotlin appelle `result.error(\"INDISPONIBLE\", …)`. Que reçoit le code Dart ?", ["Une PlatformException avec ce code et ce message", "La valeur null", "Une MissingPluginException", "Une HttpException"], 0, "On la traite avec on PlatformException catch (e)."],
+["c5", "Quand survient une `MissingPluginException` ?", ["Quand aucun gestionnaire n'est enregistré : autre plateforme, ou application pas relancée", "Quand le plugin renvoie une erreur", "Quand le réseau est coupé", "Quand la permission est refusée"], 0, "D'où la relance complète après l'ajout d'un plugin."],
+["c5", "Quel canal transmet un flux d'événements natifs vers Dart, comme les mesures d'un capteur ?", ["EventChannel", "MethodChannel", "Pigeon", "MaterialPageRoute"], 0, "EventChannel produit un Stream côté Dart."],
+["c5", "À quoi sert Pigeon ?", ["Générer du code typé pour Dart et Kotlin à partir d'une interface Dart", "Envoyer des notifications push", "Signer l'App Bundle", "Tester les widgets"], 0, "Il supprime les erreurs de nom ou de type des canaux écrits à la main."],
+["c5", "Laquelle de ces permissions est « dangereuse », donc demandée à l'exécution ?", ["La caméra", "Internet", "Le vibreur", "Aucune : toutes sont accordées à l'installation"], 0, "Normales (Internet, vibreur) : à l'installation ; dangereuses (caméra, localisation, contacts, micro, notifications depuis Android 13) : à l'exécution."],
+["c5", "Que signifie le statut `permanentlyDenied` ?", ["Refusée définitivement : seuls les réglages permettent de la rétablir", "Refusée, mais peut être redemandée", "Accordée partiellement", "Accordée"], 0, "On propose alors openAppSettings()."],
+["c5", "Quand faut-il demander une permission ?", ["Au moment où elle sert, après l'avoir expliquée", "Au démarrage de l'application", "Lors de l'installation uniquement", "Jamais : le plugin s'en charge seul"], 0, "Et prévoir le refus : l'application doit rester utilisable."],
+["c5", "Quel état du cycle de vie correspond à une application en arrière-plan ?", ["paused", "resumed", "inactive", "detached"], 0, "resumed : premier plan ; inactive : partiellement masquée ; detached : moteur sans vue."],
+["c5", "Pourquoi sauvegarder les données importantes dans `onPause` ?", ["Android peut tuer le processus en arrière-plan pour récupérer de la mémoire", "Pour accélérer le démarrage", "Parce que build n'est plus appelée", "Pour libérer les permissions"], 0, "Exemple du cours : AppLifecycleListener(onPause: () => _sauvegarderBrouillon())."],
+["c5", "Quel type de test forme la base de la pyramide des tests ?", ["Les tests unitaires", "Les tests d'intégration", "Les tests de widgets", "Les tests manuels"], 0, "Très rapides et très nombreux ; on teste d'abord la logique."],
+["c5", "Quelle commande lance les tests d'intégration ?", ["`flutter test integration_test/`, avec un appareil", "`flutter test`", "`flutter run --profile`", "`dart analyze`"], 0, "Ils testent l'application complète sur un appareil ou un émulateur."],
+["c5", "Dans un test de widget, à quoi sert `tester.pump()` ?", ["À déclencher une nouvelle image", "À construire le widget pour la première fois", "À simuler un appui", "À chercher un widget"], 0, "pumpWidget construit ; tap appuie ; find cherche ; pump redessine."],
+["c5", "Quel format Google Play exige-t-il ?", ["L'Android App Bundle (.aab)", "L'APK universel", "Le fichier .ipa", "Le projet Gradle"], 0, "Google Play en tire des APK adaptés à chaque appareil, plus légers."],
+["c5", "Un développeur a perdu sa clé d'envoi (upload key). Que se passe-t-il ?", ["Google peut la réinitialiser grâce à Play App Signing", "Il ne pourra plus jamais publier de mise à jour", "Il doit changer d'applicationId", "Il doit publier un APK non signé"], 0, "La clé de l'application, elle, est conservée par Google et ne peut pas être perdue."]
+];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=s=>esc(s).replace(/`([^`]+)`/g,"<code>$1</code>");
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+let on=new Set(store.get("qcm-cm-android-cours",Object.keys(T)));
+let count=store.get("qcm-cm-android-count",20);
+let mode=store.get("qcm-cm-android-mode","train");
+let fini=false;
+let run=[],idx=0,answers=[];
+
+function drawSetup(){
+  $("lines").innerHTML=Object.entries(T).map(([k,t])=>{
+    const n=Q.filter(q=>q[0]===k).length;
+    return `<button class="line" data-k="${k}" style="--c:${t.c}" aria-pressed="${on.has(k)}"><span class="dot">${k.toUpperCase()}</span><span>${t.n}<small>${t.d} · ${n} questions</small></span></button>`}).join("");
+  document.querySelectorAll("#count button").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.n===count));
+  document.querySelectorAll("#mode button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===mode));
+  $("modeHint").textContent=mode==="exam"?"Examen : aucune correction pendant l'épreuve ; le score et les corrections s'affichent à la fin.":"Entraînement : la bonne réponse et son explication s'affichent après chaque question.";
+  const pool=Q.filter(q=>on.has(q[0])).length;
+  const n=count&&count<pool?count:pool;
+  $("avail").textContent=pool?`${n} question${n>1?"s":""} sur ${pool} disponibles`:"Choisissez au moins une ligne";
+  $("start").disabled=!pool;
+  const best=store.get("qcm-cm-android-best",null);
+  $("best").textContent=best?`Meilleur score : ${best.s} / ${best.t} (${Math.round(100*best.s/best.t)} %)`:"";
+  $("metro").innerHTML="";
+}
+$("lines").addEventListener("click",e=>{const b=e.target.closest(".line");if(!b)return;const k=b.dataset.k;on.has(k)?on.delete(k):on.add(k);store.set("qcm-cm-android-cours",[...on]);drawSetup()});
+$("count").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;count=+b.dataset.n;store.set("qcm-cm-android-count",count);drawSetup()});
+$("mode").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;mode=b.dataset.m;store.set("qcm-cm-android-mode",mode);drawSetup()});
+
+function start(list){
+  run=list.map(i=>({i,order:shuffle([0,1,2,3])}));idx=0;answers=[];fini=false;
+  $("scoreLbl").textContent=mode==="exam"?"répondues":"bonnes réponses";
+  $("setup").hidden=true;$("result").hidden=true;$("quiz").hidden=false;$("liveScore").hidden=false;
+  $("scoreTot").textContent=run.length;$("scoreNum").textContent=0;
+  drawQ();
+}
+$("start").addEventListener("click",()=>{
+  const ids=Q.map((q,i)=>i).filter(i=>on.has(Q[i][0]));
+  let pick=shuffle(ids);if(count&&count<pick.length)pick=pick.slice(0,count);
+  pick.sort((a,b)=>Object.keys(T).indexOf(Q[a][0])-Object.keys(T).indexOf(Q[b][0])||Math.random()-.5);
+  start(pick);
+});
+
+function drawMetro(){
+  const voir=mode!=="exam"||fini,rangs=[];
+  for(let d=0;d<run.length;d+=25)rangs.push(run.slice(d,d+25).map((r,k)=>{
+    const j=d+k,c=T[Q[r.i][0]].c,a=answers[j];
+    const etat=a==null?"":(voir?(a.ok?"ok":"ko"):"done");
+    const cls=["st",j===idx&&a==null&&!fini?"cur":"",etat].join(" ");
+    const seg=k?`<span class="seg" style="background:${c}"></span>`:"";
+    return `${seg}<span class="${cls}" style="--c:${c}"></span>`}).join(""));
+  $("metro").innerHTML=rangs.map(x=>`<div class="mrow">${x}</div>`).join("");
+}
+function drawQ(){
+  const r=run[idx],q=Q[r.i],t=T[q[0]];
+  $("qDot").textContent=q[0].toUpperCase();$("qDot").style.background=t.c;
+  $("qMeta").textContent=`${t.n} · question ${idx+1} sur ${run.length}`;
+  $("qText").innerHTML=fmt(q[1]);
+  $("opts").innerHTML=r.order.map((o,p)=>`<button class="opt" data-o="${o}"><span class="k">${"ABCD"[p]}</span><span>${fmt(q[2][o])}</span></button>`).join("");
+  $("exp").innerHTML="";$("next").disabled=true;
+  $("next").textContent=idx===run.length-1?"Voir mon résultat":"Question suivante";
+  drawMetro();
+  $("opts").querySelector(".opt").focus({preventScroll:true});
+}
+function choose(o){
+  if(answers[idx]!=null)return;
+  const q=Q[run[idx].i],ok=o===q[3];
+  answers[idx]={o,ok};
+  if(mode==="exam"){
+    document.querySelectorAll(".opt").forEach(b=>{b.disabled=true;if(+b.dataset.o===o)b.classList.add("picked")});
+    $("scoreNum").textContent=answers.filter(a=>a).length;
+  }else{
+    document.querySelectorAll(".opt").forEach(b=>{b.disabled=true;const v=+b.dataset.o;if(v===q[3])b.classList.add("right");else if(v===o)b.classList.add("wrong")});
+    $("exp").innerHTML=`<div class="exp ${ok?"ok":"ko"}"><b>${ok?"Bonne réponse !":"Pas tout à fait."}</b>${fmt(q[4])}</div>`;
+    $("scoreNum").textContent=answers.filter(a=>a&&a.ok).length;
+  }
+  $("next").disabled=false;$("next").focus({preventScroll:true});
+  drawMetro();
+}
+$("opts").addEventListener("click",e=>{const b=e.target.closest(".opt");if(b)choose(+b.dataset.o)});
+$("next").addEventListener("click",()=>{if(answers[idx]==null)return;if(idx<run.length-1){idx++;drawQ()}else showResult()});
+$("quit").addEventListener("click",()=>{answers.length?showResult():reset()});
+document.addEventListener("keydown",e=>{
+  if($("quiz").hidden||e.altKey||e.ctrlKey||e.metaKey)return;
+  const m={"1":0,"2":1,"3":2,"4":3,a:0,b:1,c:2,d:3}[e.key.toLowerCase()];
+  if(m!=null&&answers[idx]==null){e.preventDefault();choose(run[idx].order[m])}
+  else if((e.key==="Enter"||e.key==="ArrowRight")&&answers[idx]!=null){e.preventDefault();$("next").click()}
+});
+
+function showResult(){
+  const done=run.filter((r,j)=>answers[j]),s=answers.filter(a=>a&&a.ok).length,t=done.length;
+  $("quiz").hidden=true;$("result").hidden=false;fini=true;$("liveScore").hidden=true;
+  const pct=t?Math.round(100*s/t):0;
+  $("rScore").innerHTML=`${s}<small> / ${t}</small>`;
+  $("rVerdict").textContent=pct>=90?`${pct} % — excellent, le cours est maîtrisé.`:pct>=70?`${pct} % — bon résultat, quelques notions à revoir.`:pct>=50?`${pct} % — la moitié du chemin : relisez les explications ci-dessous.`:`${pct} % — reprenez les cours en difficulté, puis refaites vos erreurs.`;
+  const best=store.get("qcm-cm-android-best",null);
+  if(t>=5&&(!best||s/t>best.s/best.t))store.set("qcm-cm-android-best",{s,t});
+  const by={};done.forEach((r,j)=>{const k=Q[r.i][0];by[k]=by[k]||{s:0,t:0};by[k].t++;if(answers[run.indexOf(r)].ok)by[k].s++});
+  $("rBars").innerHTML=Object.keys(T).filter(k=>by[k]).map(k=>`<div class="bar" style="--c:${T[k].c}"><span>${T[k].n}</span><span class="tr"><span class="fl" style="width:${100*by[k].s/by[k].t}%"></span></span><span class="v">${by[k].s} / ${by[k].t}</span></div>`).join("");
+  const errs=run.map((r,j)=>({r,a:answers[j]})).filter(x=>x.a&&!x.a.ok);
+  $("rReview").innerHTML=errs.length?`<p class="label">À revoir (${errs.length}) — note sur 20 : ${t?(20*s/t).toFixed(1).replace(".",","):"0"}</p><ul class="rev">${errs.map(({r,a})=>{const q=Q[r.i];return `<li><p><b>${fmt(q[1])}</b></p><p class="yours">Votre réponse : ${fmt(q[2][a.o])}</p><p class="good">Bonne réponse : ${fmt(q[2][q[3]])}</p><p class="why">${fmt(q[4])}</p></li>`}).join("")}</ul>`:`<p class="label">Aucune erreur : sans faute, 20 / 20.</p>`;
+  $("retryErr").hidden=!errs.length;
+  $("retryErr").onclick=()=>start(shuffle(errs.map(x=>x.r.i)));
+  drawMetro();
+  $("result").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function reset(){$("quiz").hidden=true;$("result").hidden=true;$("setup").hidden=false;$("liveScore").hidden=true;drawSetup()}
+$("again").addEventListener("click",reset);
+drawSetup();
+}
+</script>
+</body>
+</html>
