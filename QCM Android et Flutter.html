@@ -90,9 +90,9 @@ header p{margin:8px 0 0;color:var(--mute)}
     <label>Filière<input id="fFil" name="filiere" required maxlength="60" placeholder="Ex. Génie logiciel"></label>
     <label>Groupe<input id="fGrp" name="groupe" required maxlength="30" placeholder="Ex. G1"></label>
     <ul class="rules">
-      <li><b>100 questions</b> sur les CM 1 à 5, mode examen : aucune correction pendant l'épreuve.</li>
+      <li><b>100 questions</b> sur les CM 1 à 5. Après chaque réponse, la correction et un rappel de cours s'affichent (le minuteur est alors en pause) ; à la fin, une fiche de révision complète par cours.</li>
       <li><b>Une seule tentative</b> : votre nom est enregistré dès le début ; vous ne pourrez pas recommencer, même sur un autre appareil. Saisissez votre nom exactement comme sur la liste de classe.</li>
-      <li><b>45 secondes par question</b>. À la fin du temps, la réponse sélectionnée est enregistrée (sinon la question compte comme fausse) et la question suivante s'affiche. Pas de retour en arrière. Durée maximale : 75 minutes.</li>
+      <li><b>45 secondes par question</b>. À la fin du temps, la réponse sélectionnée est enregistrée (sinon la question compte comme fausse). Pas de retour en arrière.</li>
       <li>Si la page se ferme, vous reprenez à la question en cours ; le temps continue de s'écouler.</li>
       <li>Votre note est envoyée automatiquement à l'enseignant à la fin. Gardez aussi une capture d'écran de votre résultat.</li>
     </ul>
@@ -121,6 +121,12 @@ header p{margin:8px 0 0;color:var(--mute)}
 .exp{margin-top:18px;padding:16px 18px;border-radius:14px;background:var(--card);animation:rise .25s ease-out}
 .exp b{display:block;font-size:17px;margin-bottom:4px}
 .exp.ok b{color:var(--ok)}.exp.ko b{color:var(--ko)}
+.exp{border-left:5px solid var(--ok)}.exp.ko{border-left-color:var(--ko)}
+.exp .ans{margin:4px 0 10px}
+.rappel{margin-top:10px;padding:12px 14px;border-radius:10px;background:var(--bg)}
+.rappel .tag{display:inline-block;font-size:13px;font-weight:800;color:var(--c);text-transform:uppercase;letter-spacing:.03em;margin-bottom:2px}
+.rappel p{margin:0}
+.qbar.paused .timer,.qbar.paused .tline{opacity:.35}
 @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .nav{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin-top:20px;flex-wrap:wrap}
 .qbar{--tc:#0a5cff;position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0 14px;margin-bottom:8px}
@@ -159,6 +165,7 @@ header p{margin:8px 0 0;color:var(--mute)}
   <div class="panel qcard" id="qCard">
     <p class="q" id="qText"></p>
     <div class="opts" id="opts" role="radiogroup" aria-labelledby="qText"></div>
+    <div id="exp" aria-live="polite"></div>
     <p class="sr" id="tAlert" aria-live="assertive"></p>
   </div>
   <div class="nav"><button class="btn" id="next" disabled>Valider</button></div>
@@ -176,8 +183,20 @@ header p{margin:8px 0 0;color:var(--mute)}
 @keyframes grow{from{width:0}}
 .bar .v{text-align:right;white-space:nowrap;color:var(--mute)}
 @media(max-width:520px){.bar{grid-template-columns:minmax(0,1fr) 4em}.bar .tr{grid-column:1/-1;grid-row:2}}
-.rev{list-style:none;padding:0;margin:0 0 28px;display:grid;gap:12px}
-.rev li{padding:16px 18px;border-radius:14px;background:var(--bg)}
+.rev{list-style:none;padding:0;margin:12px 0 4px;display:grid;gap:10px}
+.fiche{margin:8px 0 28px;display:grid;gap:18px}
+.fiche h2{font-size:clamp(24px,4vw,32px);margin-top:12px}
+.cours{border-left:6px solid var(--c);padding:18px 20px;border-radius:14px;background:var(--bg)}
+.cours h3{display:flex;gap:12px;align-items:center;margin:0 0 12px;font-size:20px;line-height:1.2}
+.cours h3 small{display:block;font-size:14px;color:var(--mute);font-weight:600}
+.syn{margin:0 0 16px;text-align:justify;hyphens:auto}
+.kp{margin:0 0 14px;padding-left:20px;display:grid;gap:6px}
+.kp code{font:600 .92em ui-monospace,Menlo,Consolas,monospace}
+.cours summary{cursor:pointer;font-weight:800;padding:8px 0}
+.rev li.is-ok{border-left:4px solid var(--ok)}.rev li.is-ko{border-left:4px solid var(--ko)}
+.rev .mk{display:inline-block;width:1.4em;font-weight:800}.rev .is-ok .mk{color:var(--ok)}.rev .is-ko .mk{color:var(--ko)}
+@media print{.cours{break-inside:avoid-page}.rev li{break-inside:avoid}}
+.rev li{padding:12px 16px;border-radius:10px;background:var(--card)}
 .rev p{margin:4px 0}
 .rev .yours{color:var(--ko)}.rev .good{color:var(--ok);font-weight:600}
 .rev .why{color:var(--mute);font-size:15px}
@@ -324,7 +343,7 @@ const save=()=>{st.run=run;st.answers=answers;st.idx=idx;store.set(KEY,st)};
 const quand=t=>new Date(t).toLocaleString("fr-FR",{dateStyle:"long",timeStyle:"short"});
 const code=str=>{let h=2166136261;for(const c of str){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return (h>>>0).toString(36).toUpperCase().padStart(7,"0").slice(-7)};
 
-$("avail").textContent=`${Math.min(MAX,Q.length)} questions · mode examen`;
+$("avail").textContent=`${Math.min(MAX,Q.length)} questions · correction après chaque réponse`;
 if(!API){$("start").disabled=true;msg("L'évaluation n'est pas encore ouverte.")}
 $("idForm").addEventListener("submit",async e=>{
   e.preventDefault();
@@ -352,17 +371,32 @@ $("idForm").addEventListener("submit",async e=>{
 });
 
 const DUREE=45;let sel=null,timerId=null,annonce=-1,toastId=null;
+// Synthèses académiques par cours (fiche de révision)
+const SYN={
+c1:{t:"Écosystème Android et architecture de Flutter",p:"Android est un système d'exploitation ouvert (AOSP) fondé sur le noyau Linux ; il équipe environ 70 % des smartphones dans le monde et plus de 80 % en Afrique subsaharienne. Une application Android s'organise autour de quatre composants — Activity (un écran), Service (un traitement sans interface), BroadcastReceiver (la réaction aux événements système) et ContentProvider (le partage de données) — qui communiquent par des messages asynchrones, les Intents. Chaque application s'exécute dans son propre processus, sous un UID Linux distinct. Parmi les approches de développement (native, hybride, multiplateforme), Flutter se distingue en dessinant lui-même ses widgets dans une unique activité, MainActivity, qui hérite de FlutterActivity.",
+k:["<b>minSdk</b> : version minimale installable ; <b>targetSdk</b> : version testée, qui active les comportements récents (imposée à jour par Google Play).","<b>Fragmentation</b> : les anciennes versions d'Android restent longtemps en circulation.","<b>Debug</b> = JIT + hot reload + assertions ; <b>release</b> = AOT, code machine optimisé ; on mesure les performances en mode <b>profile</b> sur un vrai appareil.","Publication : <code>flutter build appbundle</code> produit un .aab ; dans <code>1.0.0+1</code>, 1.0.0 est le versionName et +1 le versionCode."]},
+c2:{t:"Le langage Dart",p:"Dart est un langage à typage statique avec inférence : une variable déclarée avec var garde le type déduit à l'initialisation. Depuis Dart 2.12, la null safety est garantie par le compilateur : un type n'accepte null que s'il est marqué ?, et les opérateurs ?., ?? et ??= permettent de manipuler les valeurs absentes. La programmation orientée objet repose sur l'héritage simple (extends), les interfaces implicites (implements), les mixins (with) et les extensions, tandis que les records regroupent des valeurs hétérogènes comparées par valeur. L'asynchronisme s'appuie sur Future (une valeur à venir) et Stream (une suite de valeurs), et les calculs lourds sont déportés dans un isolat pour ne pas bloquer l'interface.",
+k:["Aucune conversion implicite vers bool : <code>if (1)</code> est une erreur.","<b>final</b> : affecté une seule fois ; <b>const</b> : constante de compilation, profondément immuable ; <b>late</b> : promesse d'initialiser avant la première lecture.","<code>~/</code> est la division entière ; <code>int.tryParse</code> renvoie null en cas d'échec.","La confidentialité se fait par fichier : un nom préfixé par <code>_</code> est privé à sa bibliothèque.","Une image dure 16 ms à 60 Hz : un calcul long sur le fil principal provoque du <i>jank</i> → <code>Isolate.run</code>.","Toute <code>StreamSubscription</code> doit être annulée (<code>cancel</code>) pour éviter les fuites mémoire."]},
+c3:{t:"Widgets, mise en page et Material 3",p:"Dans Flutter, tout est widget : un objet immuable qui décrit une partie de l'interface sans la dessiner lui-même. L'interface se construit par composition de petits widgets à responsabilité unique plutôt que par héritage. Un StatefulWidget confie son état mutable à un objet State séparé, conservé entre les reconstructions grâce à l'arbre des éléments ; le framework maintient ainsi trois arbres : widgets (configuration éphémère), éléments (instances durables) et rendu (mise en page et dessin). La mise en page obéit à une règle unique : les contraintes descendent, les tailles remontent, le parent fixe la position. Material 3 fournit les composants, la hiérarchie des boutons et les règles d'adaptation aux tailles d'écran.",
+k:["À la reconstruction, un élément est réutilisé si le nouveau widget a le même type et la même clé ; sinon le sous-arbre est recréé et l'état perdu.","Dans une Row ou une Column, les <code>Expanded</code> se partagent l'espace restant selon leur <code>flex</code> ; dans une Stack, le dernier enfant est au premier plan.","Hiérarchie des boutons : FilledButton (action principale) › OutlinedButton (secondaire) › TextButton (faible importance).","Cibles tactiles d'au moins <b>48 × 48 dp</b> ; 1 dp = 1/160 de pouce.","Listes longues : <code>ListView.builder</code> ne construit que les éléments visibles.","Classes de fenêtre : compacte &lt; 600 dp, moyenne 600–840 dp, étendue ≥ 840 dp ; NavigationBar pour 3 à 5 destinations."]},
+c4:{t:"Navigation, gestion d'état, réseau et persistance",p:"La navigation repose sur une pile de routes gérée par le Navigator : push empile un écran, pop le retire et peut renvoyer un résultat à l'écran appelant. Pour des URL et une navigation déclarative, go_router définit des chemins, des paramètres et des redirections. On distingue l'état éphémère, local à un widget et géré par setState, de l'état partagé, confié à une solution dédiée : Provider avec ChangeNotifier pour débuter, Riverpod pour les applications moyennes à grandes, BLoC pour les équipes nombreuses et les règles métier complexes. Les accès réseau suivent une architecture en couches — Écran → Modèle d'état → Dépôt → Service — où seul le dépôt sait d'où viennent les données.",
+k:["Après un <code>await</code>, vérifier <code>context.mounted</code> avant d'utiliser le contexte ; <code>PopScope</code> contrôle le retour arrière.","<code>notifyListeners()</code> prévient les abonnés ; <code>watch</code> s'abonne (dans build), <code>read</code> lit sans s'abonner (dans onPressed), <code>select</code> limite les reconstructions.","Requête HTTP : jamais dans build ; Future créé dans <code>initState</code> ; tester le code de statut et fixer un timeout.","Une application qui marche en debug mais pas en release : permission INTERNET absente du manifeste.","Persistance : SharedPreferences (préférences simples), flutter_secure_storage (secrets), SQLite (données structurées)."]},
+c5:{t:"Intégration Android, tests et publication",p:"Flutter dialogue avec le code natif Kotlin par des canaux de plateforme : MethodChannel pour les appels de méthode, EventChannel pour un flux d'événements exposé comme Stream côté Dart ; Pigeon génère ce code de façon typée. Les permissions Android sont dites normales (accordées à l'installation) ou dangereuses (caméra, localisation, micro…, demandées à l'exécution), et doivent être sollicitées au moment où elles servent, après explication. Le cycle de vie de l'application (resumed, inactive, paused, detached) impose de sauvegarder les données dès le passage en arrière-plan, car Android peut tuer le processus. La qualité est assurée par la pyramide des tests (unitaires, de widgets, d'intégration), et la publication sur Google Play passe par un App Bundle signé.",
+k:["<code>MissingPluginException</code> : aucun gestionnaire enregistré — relancer complètement l'application après l'ajout d'un plugin ; les erreurs natives arrivent en <code>PlatformException</code>.","Permission refusée définitivement : seuls les réglages permettent de la rétablir → <code>openAppSettings()</code> ; l'application doit rester utilisable.","<b>paused</b> = arrière-plan : sauvegarder dans <code>onPause</code> (AppLifecycleListener).","Tests de widgets : <code>pumpWidget</code> construit, <code>tap</code> appuie, <code>find</code> cherche, <code>pump</code> déclenche une nouvelle image ; intégration : <code>flutter test integration_test/</code> sur un appareil.","Le .aab permet à Google Play de produire des APK adaptés à chaque appareil ; avec Play App Signing, la clé d'importation perdue peut être réinitialisée."]}
+};
 function toast(t){$("toast").textContent=t;$("toast").hidden=false;clearTimeout(toastId);toastId=setTimeout(()=>$("toast").hidden=true,2600)}
 function showQuiz(){
-  $("setup").hidden=true;$("result").hidden=true;$("quiz").hidden=false;$("liveScore").hidden=true;
+  $("setup").hidden=true;$("result").hidden=true;$("quiz").hidden=false;$("liveScore").hidden=false;
+  $("scoreTot").textContent=run.length;
   drawQ();
 }
+function majScore(){$("scoreNum").textContent=answers.filter(a=>a&&a.ok).length;$("scoreLbl").textContent="bonnes réponses"}
 function drawMetro(){
   const rangs=[];
   for(let d=0;d<run.length;d+=25)rangs.push(run.slice(d,d+25).map((r,k)=>{
     const j=d+k,c=T[Q[r.i][0]].c,a=answers[j];
-    const etat=a==null?"":a.o==null?"to":"done";
-    const cls=["st",j===idx&&a==null&&!fini?"cur":"",etat].join(" ");
+    const etat=a==null?"":a.ok?"ok":"ko";
+    const cls=["st",j===idx&&!fini?"cur":"",etat].join(" ");
     const seg=k?`<span class="seg" style="background:${c}"></span>`:"";
     return `${seg}<span class="${cls}" style="--c:${c}"></span>`}).join(""));
   $("metro").innerHTML=rangs.map(x=>`<div class="mrow">${x}</div>`).join("");
@@ -380,24 +414,47 @@ function tick(){
 }
 function drawQ(){
   clearInterval(timerId);
-  const r=run[idx],q=Q[r.i],t=T[q[0]];
-  echeance();sel=st.sel??null;
+  const r=run[idx],q=Q[r.i],t=T[q[0]],a=answers[idx];
   $("qDot").textContent=q[0].toUpperCase();$("qDot").style.background=t.c;
   $("qNum").textContent=`Question ${idx+1} / ${run.length}`;
   $("qMeta").textContent=t.n;
   $("qText").innerHTML=fmt(q[1]);
-  $("opts").innerHTML=r.order.map((o,p)=>`<button class="opt${o===sel?" sel":""}" role="radio" aria-checked="${o===sel}" data-o="${o}"><span class="k">${"ABCD"[p]}</span><span>${fmt(q[2][o])}</span></button>`).join("");
   $("tAlert").textContent="";
-  $("next").disabled=sel==null;
-  $("next").textContent=idx===run.length-1?"Valider et terminer":"Valider";
+  majScore();
   const c=$("qCard");c.classList.remove("in");void c.offsetWidth;c.classList.add("in");
-  drawMetro();
   window.scrollTo({top:Math.min(scrollY,$("quiz").offsetTop)});
   if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest("#quiz"))document.activeElement.blur();
+  if(a){revele();return}
+  echeance();sel=st.sel??null;
+  $("qbar").classList.remove("paused");
+  $("opts").innerHTML=r.order.map((o,p)=>`<button class="opt${o===sel?" sel":""}" role="radio" aria-checked="${o===sel}" data-o="${o}"><span class="k">${"ABCD"[p]}</span><span>${fmt(q[2][o])}</span></button>`).join("");
+  $("exp").innerHTML="";
+  $("next").disabled=sel==null;$("next").textContent="Valider";
+  drawMetro();
   tick();timerId=setInterval(tick,250);
 }
+// Affiche la correction et le rappel de cours de la question courante (minuteur en pause)
+function revele(){
+  clearInterval(timerId);
+  const r=run[idx],q=Q[r.i],t=T[q[0]],a=answers[idx];
+  $("qbar").classList.add("paused");$("qbar").classList.remove("warn","crit");
+  $("opts").innerHTML=r.order.map((o,p)=>{
+    const cls=o===q[3]?"right":o===a.o?"wrong":"";
+    return `<button class="opt ${cls}" disabled data-o="${o}"><span class="k">${o===q[3]?"✓":o===a.o?"✗":"ABCD"[p]}</span><span>${fmt(q[2][o])}</span></button>`}).join("");
+  const titre=a.ok?"Bonne réponse":a.o==null?"Temps écoulé — pas de réponse":"Réponse incorrecte";
+  $("exp").innerHTML=`<div class="exp ${a.ok?"ok":"ko"}" style="--c:${t.c}">
+    <b>${titre}</b>
+    ${a.ok?"":`<p class="ans">La bonne réponse est : <strong>${fmt(q[2][q[3]])}</strong></p>`}
+    <div class="rappel"><span class="tag">Rappel de cours · ${esc(t.n)}</span><p>${fmt(q[4])}</p></div>
+  </div>`;
+  $("next").disabled=false;
+  $("next").textContent=idx===run.length-1?"Voir mon bilan et la fiche de révision":"Question suivante";
+  drawMetro();majScore();
+  $("next").focus({preventScroll:true});
+  $("exp").scrollIntoView({behavior:"smooth",block:"nearest"});
+}
 function choose(o){
-  if(fini||$("quiz").hidden)return;
+  if(fini||$("quiz").hidden||answers[idx]!=null)return;
   sel=o;st.sel=o;save();
   document.querySelectorAll(".opt").forEach(b=>{const on=+b.dataset.o===o;b.classList.toggle("sel",on);b.setAttribute("aria-checked",on)});
   $("next").disabled=false;
@@ -408,16 +465,20 @@ function valider(auto){
   const q=Q[run[idx].i];
   answers[idx]={o:sel,ok:sel!=null&&sel===q[3]};
   if(auto)toast(sel!=null?"Temps écoulé : votre réponse sélectionnée est enregistrée.":"Temps écoulé : question non répondue.");
-  sel=null;st.sel=null;
-  if(idx<run.length-1){idx++;save();drawQ()}else{save();terminer()}
+  sel=null;st.sel=null;save();
+  revele();
+}
+function suivante(){
+  if(answers[idx]==null)return;
+  if(idx<run.length-1){idx++;save();drawQ()}else terminer();
 }
 $("opts").addEventListener("click",e=>{const b=e.target.closest(".opt");if(b)choose(+b.dataset.o)});
-$("next").addEventListener("click",()=>{if(sel!=null)valider(false)});
+$("next").addEventListener("click",()=>{if(answers[idx]!=null)suivante();else if(sel!=null)valider(false)});
 document.addEventListener("keydown",e=>{
   if($("quiz").hidden||e.altKey||e.ctrlKey||e.metaKey)return;
   const m={"1":0,"2":1,"3":2,"4":3,a:0,b:1,c:2,d:3}[e.key.toLowerCase()];
-  if(m!=null){e.preventDefault();choose(run[idx].order[m])}
-  else if(e.key==="Enter"&&sel!=null){e.preventDefault();valider(false)}
+  if(m!=null&&answers[idx]==null){e.preventDefault();choose(run[idx].order[m])}
+  else if(e.key==="Enter"&&!$("next").disabled){e.preventDefault();$("next").click()}
 });
 addEventListener("beforeunload",e=>{if(!$("quiz").hidden&&!fini){e.preventDefault();e.returnValue=""}});
 function terminer(){clearInterval(timerId);fini=true;st.fin=Date.now();save();showResult();envoyer()}
@@ -454,10 +515,29 @@ function showResult(){
   $("rScore").innerHTML=`${s}<small> / ${t}</small>`;
   $("rVerdict").textContent=`Note : ${note} / 20 · ${pct} % · ${rep} question${rep>1?"s":""} répondue${rep>1?"s":""} sur ${t}.`;
   $("rBars").innerHTML=Object.keys(T).filter(k=>by[k]).map(k=>`<div class="bar" style="--c:${T[k].c}"><span>${T[k].n}</span><span class="tr"><span class="fl" style="width:${100*by[k].s/by[k].t}%"></span></span><span class="v">${by[k].s} / ${by[k].t}</span></div>`).join("");
-  $("rReview").innerHTML=`<p class="msg" id="rSend" role="status" hidden></p><p class="hint">Évaluation terminée : une seule tentative est autorisée. Gardez une capture d'écran de cette page.</p>`;
+  $("rReview").innerHTML=`<p class="msg" id="rSend" role="status" hidden></p><p class="hint">Évaluation terminée : une seule tentative est autorisée. Gardez une capture d'écran de cette page.</p>`+fiche(by);
   $("metro").innerHTML="";
   st.envoi=false;etatEnvoi();
 }
+function fiche(by){
+  const parCours=k=>run.map((r,j)=>({q:Q[r.i],a:answers[j]})).filter(x=>x.q[0]===k);
+  return `<div class="fiche"><h2>Fiche de révision</h2><p class="hint">L'essentiel de chaque cours, puis toutes les questions de l'épreuve avec leur correction. Imprimez-la ou enregistrez-la en PDF pour réviser.</p>`+
+  Object.keys(T).filter(k=>by[k]).map(k=>{
+    const S=SYN[k],L=parCours(k),err=L.filter(x=>!x.a||!x.a.ok).length;
+    return `<section class="cours" style="--c:${T[k].c}">
+      <h3><span class="dot">${k.toUpperCase()}</span><span>${esc(S.t)}<small>${by[k].s} / ${by[k].t} bonnes réponses</small></span></h3>
+      <p class="syn">${esc(S.p)}</p>
+      <p class="label">Points clés à retenir</p>
+      <ul class="kp">${S.k.map(x=>`<li>${x}</li>`).join("")}</ul>
+      <details${err?" open":""}><summary>Questions et corrections (${L.length}${err?` · ${err} à revoir`:""})</summary>
+      <ol class="rev">${L.map(({q,a})=>{const ok=a&&a.ok;return `<li class="${ok?"is-ok":"is-ko"}">
+        <p><span class="mk">${ok?"✓":"✗"}</span><b>${fmt(q[1])}</b></p>
+        <p class="good">Réponse : ${fmt(q[2][q[3]])}</p>
+        ${ok?"":`<p class="yours">Votre réponse : ${a&&a.o!=null?fmt(q[2][a.o]):"aucune (temps écoulé)"}</p>`}
+        <p class="why">${fmt(q[4])}</p></li>`}).join("")}</ol></details>
+    </section>`}).join("")+`</div>`;
+}
+addEventListener("beforeprint",()=>document.querySelectorAll(".fiche details").forEach(d=>d.open=true));
 $("print").addEventListener("click",()=>print());
 
 if(st&&st.run){
